@@ -1,10 +1,10 @@
-<img src="https://raw.githubusercontent.com/tailwindlabs/tailwindcss-intellisense/main/packages/vscode-tailwindcss/.github/banner.png" alt="" />
+# Datarose Tailwind CSS IntelliSense
 
-Tailwind CSS IntelliSense enhances the Tailwind development experience by providing Visual Studio Code users with advanced features such as autocomplete, syntax highlighting, and linting.
+An independent fork of [Tailwind Labs’ VS Code extension](https://github.com/tailwindlabs/tailwindcss-intellisense). It provides Tailwind CSS completions, diagnostics, hover previews and syntax highlighting. This build is maintained by Datarose, not Tailwind Labs.
 
 ## Installation
 
-**[Install via the Visual Studio Code Marketplace →](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss)**
+Download the VSIX from [GitHub Releases](https://github.com/datarose-dev/tailwindcss-intellisense/releases) when available. Disable the official extension in this workspace to avoid duplicate suggestions. In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.
 
 In order for the extension to activate you must have [`tailwindcss` installed](https://tailwindcss.com/docs/installation) and one of these:
 
@@ -18,19 +18,19 @@ In order for the extension to activate you must have [`tailwindcss` installed](h
 
 Intelligent suggestions for class names, as well as [CSS functions and directives](https://tailwindcss.com/docs/functions-and-directives/).
 
-<img src="https://raw.githubusercontent.com/tailwindlabs/tailwindcss-intellisense/main/packages/vscode-tailwindcss/.github/autocomplete.png" alt="" />
+<img src="https://raw.githubusercontent.com/datarose-dev/tailwindcss-intellisense/master/packages/vscode-tailwindcss/.github/autocomplete.png" alt="" />
 
 ### Linting
 
 Highlights errors and potential bugs in both your CSS and your markup.
 
-<img src="https://raw.githubusercontent.com/tailwindlabs/tailwindcss-intellisense/main/packages/vscode-tailwindcss/.github/linting.png" alt="" />
+<img src="https://raw.githubusercontent.com/datarose-dev/tailwindcss-intellisense/master/packages/vscode-tailwindcss/.github/linting.png" alt="" />
 
 ### Hover Preview
 
 See the complete CSS for a Tailwind class name by hovering over it.
 
-<img src="https://raw.githubusercontent.com/tailwindlabs/tailwindcss-intellisense/main/packages/vscode-tailwindcss/.github/hover.png" alt="" />
+<img src="https://raw.githubusercontent.com/datarose-dev/tailwindcss-intellisense/master/packages/vscode-tailwindcss/.github/hover.png" alt="" />
 
 ### Tailwind CSS Language Mode
 
@@ -72,7 +72,7 @@ When a list of CSS classes is selected this command can be used to sort them in 
 
 ### `tailwindCSS.includeLanguages`
 
-This setting allows you to add additional language support. The key of each entry is the new language ID and the value is any one of the extensions [built-in languages](https://github.com/tailwindlabs/tailwindcss-intellisense/blob/main/packages/tailwindcss-language-service/src/util/languages.ts), depending on how you want the new language to be treated (e.g. `html`, `css`, or `javascript`):
+This setting allows you to add additional language support. The key of each entry is the new language ID and the value is any one of the extensions [built-in languages](https://github.com/datarose-dev/tailwindcss-intellisense/blob/master/packages/tailwindcss-language-service/src/util/languages.ts), depending on how you want the new language to be treated (e.g. `html`, `css`, or `javascript`):
 
 ```json
 {
@@ -265,3 +265,15 @@ If you’re having issues getting the IntelliSense features to activate, there a
 - Make sure your VS Code settings aren’t causing your stylesheet or your Tailwind CSS config file to be hidden/ignored, for example via the `files.exclude`, `files.watcherExclude`,  or `tailwindCSS.files.exclude` settings.
 - Take a look at the language server output by running the `Tailwind CSS: Show Output` command from the command palette. This may show errors that are preventing the extension from activating.
 - For projects with multiple installations of Tailwind CSS, multiple config files, or several stylesheets with `@import "tailwindcss"` we recommend using the `tailwindCSS.experimental.configFile` setting to explicitly state your stylesheet or config paths.
+
+## Development and releases
+
+Use Node.js 22 and pnpm 9.6.0. Run `pnpm install --frozen-lockfile`, `pnpm -r run build`, `pnpm run lint` and `pnpm -r run test --run`.
+
+`master` contains the maintained distribution. `upstream` mirrors Tailwind Labs’ `main`. The daily tracker opens an issue for each new stable upstream release. Review its notes and run **Sync upstream** from `master` to propose an update. Resolve conflicts in a reviewed PR. The sync and preparation workflows require permission for GitHub Actions to create pull requests. PRs opened with `GITHUB_TOKEN` may require a manual CI run.
+
+Prepare a numeric release version on `master`, merge its preparation PR, then run the manual release workflow from `master`. Distribution uses GitHub Releases, not automatic npm or Marketplace publication.
+
+## License
+
+The Datarose distribution is licensed under [AGPL-3.0-or-later](LICENSE). Original Tailwind Labs code retains its [MIT notice](UPSTREAM-LICENSE). Third-party notices ship with the extension.
