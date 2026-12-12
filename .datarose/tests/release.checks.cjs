@@ -5,12 +5,12 @@ const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
-const production = require('./production-release.cjs')
-const preview = require('./preview-release.cjs')
-const cleanup = require('./cleanup-test-releases.cjs')
-const prepare = require('./prepare-release.cjs')
-const packageVsix = require('./package-vsix.cjs')
-const releaseVersions = require('./version.cjs')
+const production = require('../scripts/release/production-release.cjs')
+const preview = require('../scripts/release/preview-release.cjs')
+const cleanup = require('../scripts/release/cleanup-test-releases.cjs')
+const prepare = require('../scripts/release/prepare-release.cjs')
+const packageVsix = require('../scripts/release/package-vsix.cjs')
+const releaseVersions = require('../scripts/release/version.cjs')
 
 const sha = 'a'.repeat(40)
 const version = '1.2.3'
