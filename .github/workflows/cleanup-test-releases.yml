@@ -1,0 +1,33 @@
+name: Cleanup test releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List matching drafts without deleting them
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/release/cleanup-test-releases.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Remove only owned test drafts
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        with:
+          script: return require('./scripts/release/cleanup-test-releases.cjs')({github, context, core})
