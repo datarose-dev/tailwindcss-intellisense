@@ -1,17 +1,18 @@
-# Tailwind CSS Language Server
+# Datarose Tailwind CSS Language Server
 
-[Language Server Protocol](https://github.com/Microsoft/language-server-protocol) implementation for [Tailwind CSS](https://tailwindcss.com), used by [Tailwind CSS IntelliSense for VS Code](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss).
+This [Language Server Protocol](https://github.com/Microsoft/language-server-protocol) implementation ships inside [Datarose Tailwind CSS IntelliSense](../../README.md). It is not a separate Datarose npm distribution.
 
-## Install
+## Build from the repository root
 
 ```bash
-npm install -g @tailwindcss/language-server
+pnpm install --frozen-lockfile
+pnpm -r run build
 ```
 
 ## Run
 
 ```bash
-tailwindcss-language-server --stdio
+node packages/tailwindcss-language-server/bin/tailwindcss-language-server --stdio
 ```
 
 ```
@@ -23,3 +24,5 @@ Options:
   --node-ipc       use node-ipc
   --socket=<port>  use socket
 ```
+
+Licensed under [AGPL-3.0-or-later](LICENSE), with the original [MIT notice](UPSTREAM-LICENSE).

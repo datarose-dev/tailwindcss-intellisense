@@ -6,13 +6,14 @@ Thanks for your interest in contributing to Tailwind CSS IntelliSense! Please ta
 
 **Please ask first before starting work on any significant new features.**
 
-It's never a fun experience to have your pull request declined after investing a lot of time and effort into a new feature. To avoid this from happening, we request that contributors create [a feature request](https://github.com/tailwindlabs/tailwindcss/discussions/new?category=ideas) to first discuss any significant new ideas.
+Open [a feature request](https://github.com/datarose-dev/tailwindcss-intellisense/issues/new) before starting significant work. Target `master` with your pull request.
 
 ## Building the Extension
 
 You can build the VSIX package by running these commands in the project root.
 
 ```bash
-pnpm install
-pnpx run package --workspace=packages/vscode-tailwindcss
+pnpm install --frozen-lockfile
+pnpm -r run build
+pnpm --filter vscode-tailwindcss run package
 ```

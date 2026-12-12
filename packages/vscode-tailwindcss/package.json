@@ -1,20 +1,19 @@
 {
   "name": "vscode-tailwindcss",
   "version": "0.16.0",
-  "displayName": "Tailwind CSS IntelliSense",
+  "displayName": "Datarose Tailwind CSS IntelliSense",
   "description": "Intelligent Tailwind CSS tooling for VS Code",
   "author": "Brad Cornes <hello@bradley.dev>",
-  "license": "MIT",
-  "homepage": "https://github.com/tailwindlabs/tailwindcss-intellisense",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/datarose-dev/tailwindcss-intellisense",
   "bugs": {
-    "url": "https://github.com/tailwindlabs/tailwindcss-intellisense/issues",
-    "email": "hello@bradley.dev"
+    "url": "https://github.com/datarose-dev/tailwindcss-intellisense/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/tailwindlabs/tailwindcss-intellisense.git"
+    "url": "https://github.com/datarose-dev/tailwindcss-intellisense.git"
   },
-  "publisher": "bradlc",
+  "publisher": "datarose-dev",
   "keywords": [
     "tailwind",
     "tailwindcss",
