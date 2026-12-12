@@ -1,6 +1,6 @@
 {
   "name": "@tailwindcss/language-server",
-  "version": "0.16.0",
+  "version": "0.16.0-datarose.1",
   "description": "Tailwind CSS Language Server",
   "license": "AGPL-3.0-or-later",
   "repository": {
