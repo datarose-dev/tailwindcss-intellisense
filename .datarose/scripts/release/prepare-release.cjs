@@ -66,7 +66,7 @@ function rejectIfExists(command, args, description) {
   }
 }
 
-async function prepare({ root = path.resolve(__dirname, '../..'), env = process.env } = {}) {
+async function prepare({ root = path.resolve(__dirname, '../../..'), env = process.env } = {}) {
   const packages = readPublicPackages(root)
   const extension = packages.find(({ pkg }) => pkg.name === 'vscode-tailwindcss')
   if (!extension) throw new Error('Public VS Code extension manifest not found')

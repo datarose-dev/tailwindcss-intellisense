@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  upstream-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Ensure upstream scripts are unchanged
+        run: bash .datarose/scripts/upstream/check-scripts.sh
+
   tests:
     strategy:
       fail-fast: false
@@ -40,7 +50,7 @@ jobs:
 
       - name: Test release automation
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
-        run: node --test scripts/release/*.checks.cjs
+        run: node --test .datarose/tests/*.checks.cjs
 
       - name: Build workspace
         run: pnpm -r run build

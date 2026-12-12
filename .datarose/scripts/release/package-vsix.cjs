@@ -4,7 +4,7 @@ const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { parseVersion } = require('./version.cjs')
 
-const root = path.resolve(__dirname, '../..')
+const root = path.resolve(__dirname, '../../..')
 const extensionPath = path.join(root, 'packages/vscode-tailwindcss')
 const manifestPath = path.join(extensionPath, 'package.json')
 const releaseMarkerPath = path.join(root, 'release-version.json')

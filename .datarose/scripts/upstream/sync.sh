@@ -24,7 +24,7 @@ if ! git merge --no-ff --no-commit "$target"; then
   git rev-parse --verify MERGE_HEAD >/dev/null
 fi
 git restore --source=HEAD --staged --worktree -- .github README.md LICENSE UPSTREAM-LICENSE \
-  'packages/*/README.md' 'packages/*/LICENSE' 'packages/*/UPSTREAM-LICENSE'
+  .datarose 'packages/*/README.md' 'packages/*/LICENSE' 'packages/*/UPSTREAM-LICENSE'
 if [[ -n $(git diff --name-only --diff-filter=U) ]]; then
   git diff --name-only --diff-filter=U
   echo 'Resolve upstream conflicts manually before pushing.'

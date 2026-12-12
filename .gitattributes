@@ -1,3 +1,6 @@
 .github/workflows/*.yml text eol=lf
 scripts/**/*.cjs text eol=lf
 scripts/*.sh text eol=lf
+.datarose/**/*.cjs text eol=lf
+.datarose/**/*.mjs text eol=lf
+.datarose/**/*.sh text eol=lf

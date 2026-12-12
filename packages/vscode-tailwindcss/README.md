@@ -270,6 +270,9 @@ If you’re having issues getting the IntelliSense features to activate, there a
 
 Use Node.js 22 and pnpm 9.6.0. Run `pnpm install --frozen-lockfile`, `pnpm -r run build`, `pnpm run lint` and `pnpm -r run test --run`.
 
+Fork automation lives in [`.datarose/`](https://github.com/datarose-dev/tailwindcss-intellisense/tree/master/.datarose). The root `scripts/` directory belongs to upstream.
+CI checks that `scripts/` matches the merge base with `origin/upstream`. Fork automation tests live in `.datarose/tests/`.
+
 `master` contains the maintained distribution. `upstream` mirrors Tailwind Labs’ `main`. The daily tracker opens an issue for each new stable upstream release. Review its notes and run **Sync upstream** from `master` to propose an update. Resolve conflicts in a reviewed PR. The sync and preparation workflows require permission for GitHub Actions to create pull requests. PRs opened with `GITHUB_TOKEN` may require a manual CI run.
 
 ### Releasing a VSIX

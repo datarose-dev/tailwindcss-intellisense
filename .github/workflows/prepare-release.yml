@@ -52,4 +52,4 @@ jobs:
           BASE_BUMP: ${{ inputs.base_bump }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node ./scripts/release/prepare-release.cjs
+        run: node ./.datarose/scripts/release/prepare-release.cjs
