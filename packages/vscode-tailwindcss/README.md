@@ -276,9 +276,11 @@ Use Node.js 22 and pnpm 9.6.0. Run `pnpm install --frozen-lockfile`, `pnpm -r ru
 
 Protect `master` with required reviews and restrict changes to workflows and release scripts before publishing. All release workflows are manual. Neither npm nor the VS Code Marketplace receives a publication.
 
-1. Run **Prepare Release** on `master`. Choose `patch` (default), `minor` or `major`, or enter a higher numeric `version` to override the bump. Review the public package versions and `release-version.json` together. Merge the preparation PR after CI passes.
+1. Run **Prepare Release** on `master`. Choose `base_bump` (`none`, `patch`, `minor` or `major`) and `release_type` (`datarose` or `stable`). Review the public package versions and `release-version.json` together. Merge the preparation PR after CI passes.
 2. Run **Release** on `master` with `mode: preview` (default). The optional `version` must match the prepared value. Install the VSIX from the test draft and check the extension in VS Code. Preview drafts are separate from production tags.
 3. Confirm `master` still points to the reviewed commit. Run **Release** with `mode: publish` and the prepared version. This builds a new VSIX, not a promotion of the preview binary.
+
+The default `none` + `datarose` starts at `0.16.0-datarose.1` for the upstream `0.16.0` baseline. The next prerelease is `0.16.0-datarose.2`. Use `none` + `stable` to publish `0.16.0` without a suffix. Only stable releases become GitHub’s **Latest** release. After `0.16.0`, choose `minor` + `datarose` to start `0.17.0-datarose.1`. These versions track IntelliSense, not the Tailwind CSS compiler.
 
 The read-only build records the version, commit, filename, size and SHA-256 digest. The publishing job checks the downloaded artifact, stages the VSIX in a draft, verifies the asset, publishes `v<version>` and verifies it again before deleting the transport artifact.
 

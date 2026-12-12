@@ -1,9 +1,9 @@
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
+const { parseVersion } = require('./version.cjs')
 
 const marker = '<!-- datarose:intellisense-production-release:v1 -->'
-const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
 function expectedAssets(directory, env, context) {
   const artifactId = Number(env.ARTIFACT_ID)
@@ -17,7 +17,13 @@ function expectedAssets(directory, env, context) {
   if (!fs.existsSync(manifestPath))
     throw new Error(`Artifact ${artifactId} has no release manifest.`)
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-  if (manifest.version !== env.RELEASE_VERSION || manifest.source_sha !== context.sha) {
+  const parsedVersion = parseVersion(env.RELEASE_VERSION)
+  if (
+    !parsedVersion ||
+    manifest.version !== env.RELEASE_VERSION ||
+    manifest.prerelease !== (parsedVersion.sequence !== null) ||
+    manifest.source_sha !== context.sha
+  ) {
     throw new Error('Transport artifact version or source SHA does not match this workflow.')
   }
   const files = fs
@@ -42,7 +48,8 @@ function expectedAssets(directory, env, context) {
 
 module.exports = async function productionRelease({ github, context, core, env = process.env }) {
   const version = env.RELEASE_VERSION || ''
-  if (!versionPattern.test(version)) {
+  const parsedVersion = parseVersion(version)
+  if (!parsedVersion) {
     core.setFailed(`Invalid prepared release version ${version || '(empty)'}; artifact retained.`)
     return
   }
@@ -52,6 +59,7 @@ module.exports = async function productionRelease({ github, context, core, env =
     const prepared = expectedAssets('release-assets', env, context)
     artifactId = prepared.artifactId
     const { assets } = prepared
+    const prerelease = parsedVersion.sequence !== null
     const tag = `v${version}`
     const releases = await github.paginate(github.rest.repos.listReleases, {
       ...context.repo,
@@ -93,14 +101,14 @@ module.exports = async function productionRelease({ github, context, core, env =
           name: tag,
           body,
           draft: true,
-          prerelease: false,
+          prerelease,
           make_latest: 'false',
         })
       ).data
     } else if (
       !(release.body || '').includes(marker) ||
       release.target_commitish !== context.sha ||
-      release.prerelease !== false ||
+      release.prerelease !== prerelease ||
       !(release.body || '').includes(`Version: ${version}`) ||
       !(release.body || '').includes(`Source commit: ${context.sha}`)
     ) {
@@ -158,8 +166,8 @@ module.exports = async function productionRelease({ github, context, core, env =
           ...context.repo,
           release_id: release.id,
           draft: false,
-          prerelease: false,
-          make_latest: 'true',
+          prerelease,
+          make_latest: prerelease ? 'false' : 'true',
         })
       ).data
     }
@@ -170,7 +178,7 @@ module.exports = async function productionRelease({ github, context, core, env =
       published.draft !== false ||
       published.tag_name !== tag ||
       published.target_commitish !== context.sha ||
-      published.prerelease !== false ||
+      published.prerelease !== prerelease ||
       !(published.body || '').includes(marker) ||
       !(published.body || '').includes(`Version: ${version}`) ||
       !(published.body || '').includes(`Source commit: ${context.sha}`)

@@ -1,39 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
-
-const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
-
-function parseVersion(version) {
-  if (!versionPattern.test(version || '')) throw new Error(`Invalid stable version: ${version}`)
-  return version.split('.').map(Number)
-}
-
-function compareVersions(left, right) {
-  const a = parseVersion(left)
-  const b = parseVersion(right)
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return a[i] - b[i]
-  }
-  return 0
-}
-
-function nextVersion(current, bump) {
-  const [major, minor, patch] = parseVersion(current)
-  if (bump === 'patch') return `${major}.${minor}.${patch + 1}`
-  if (bump === 'minor') return `${major}.${minor + 1}.0`
-  if (bump === 'major') return `${major + 1}.0.0`
-  throw new Error(`Invalid release bump: ${bump}`)
-}
-
-function selectVersion(current, bump, explicit) {
-  const version = explicit || nextVersion(current, bump)
-  parseVersion(version)
-  if (compareVersions(version, current) <= 0) {
-    throw new Error(`Release version ${version} must be greater than current ${current}`)
-  }
-  return version
-}
+const { parseVersion, resolveNextVersion } = require('./version.cjs')
 
 function readPublicPackages(root) {
   return fs
@@ -53,6 +21,43 @@ function checkedOutput(command, args) {
   return execFileSync(command, args, { encoding: 'utf8' }).trim()
 }
 
+function readForkReleaseHistory(repository) {
+  const output = checkedOutput('gh', [
+    'api',
+    '--paginate',
+    '--jq',
+    '.[] | [.tag_name, (.draft | tostring), (.prerelease | tostring)] | @tsv',
+    `repos/${repository}/releases?per_page=100`,
+  ])
+  if (!output) return []
+  return output.split('\n').map((line) => {
+    const [tag_name, draft, prerelease] = line.split('\t')
+    if (
+      !tag_name ||
+      !['true', 'false'].includes(draft) ||
+      !['true', 'false'].includes(prerelease)
+    ) {
+      throw new Error(`Invalid GitHub release history row: ${line}`)
+    }
+    return { tag_name, draft: draft === 'true', prerelease: prerelease === 'true' }
+  })
+}
+
+function readPreparedVersion(root) {
+  const markerPath = path.join(root, 'release-version.json')
+  if (!fs.existsSync(markerPath)) return null
+  const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'))
+  if (!marker || typeof marker.version !== 'string') {
+    throw new Error('release-version.json has no version')
+  }
+  const parsed = parseVersion(marker.version)
+  if (!parsed) throw new Error(`Invalid prepared release version: ${marker.version}`)
+  if (marker.release_type !== (parsed.sequence === null ? 'stable' : 'datarose')) {
+    throw new Error(`Prepared release type does not match ${marker.version}`)
+  }
+  return marker
+}
+
 function rejectIfExists(command, args, description) {
   const result = spawnSync(command, args, { encoding: 'utf8' })
   if (result.status === 0) throw new Error(`${description} already exists`)
@@ -67,20 +72,15 @@ async function prepare({ root = path.resolve(__dirname, '../..'), env = process.
   if (!extension) throw new Error('Public VS Code extension manifest not found')
   if (packages.length === 0) throw new Error('No public package manifests found')
   for (const { pkg } of packages) {
-    parseVersion(pkg.version)
+    if (!parseVersion(pkg.version))
+      throw new Error(`Invalid package version: ${pkg.name}@${pkg.version}`)
     if (pkg.version !== extension.pkg.version) {
       throw new Error(`Public workspace versions are not synchronized: ${pkg.name}@${pkg.version}`)
     }
   }
 
-  const version = selectVersion(
-    extension.pkg.version,
-    env.RELEASE_BUMP || 'patch',
-    env.RELEASE_VERSION,
-  )
   const repository = env.GITHUB_REPOSITORY
   if (!repository) throw new Error('GITHUB_REPOSITORY is required')
-  const branch = `release/v${version}`
   const pendingReleasePrs = checkedOutput('gh', [
     'api',
     '--paginate',
@@ -93,6 +93,15 @@ async function prepare({ root = path.resolve(__dirname, '../..'), env = process.
       `Pending release preparation PR(s) must be merged or closed first: ${pendingReleasePrs}`,
     )
   }
+  const next = resolveNextVersion({
+    baseBump: env.BASE_BUMP || 'none',
+    releaseType: env.RELEASE_TYPE || 'datarose',
+    releases: readForkReleaseHistory(repository),
+    currentVersion: extension.pkg.version,
+    preparedVersion: readPreparedVersion(root)?.version,
+  })
+  const { version } = next
+  const branch = `release/v${version}`
   rejectIfExists(
     'git',
     ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
@@ -127,7 +136,7 @@ async function prepare({ root = path.resolve(__dirname, '../..'), env = process.
   run('pnpm', ['run', 'version-packages', version])
   fs.writeFileSync(
     path.join(root, 'release-version.json'),
-    `${JSON.stringify({ version }, null, 2)}\n`,
+    `${JSON.stringify({ version, release_type: next.prerelease ? 'datarose' : 'stable' }, null, 2)}\n`,
   )
   const manifestPaths = packages.map(({ file }) => path.relative(root, file))
   run('git', ['add', '--', ...manifestPaths, 'release-version.json'])
@@ -171,10 +180,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-  compareVersions,
-  nextVersion,
-  parseVersion,
+  readForkReleaseHistory,
+  readPreparedVersion,
   prepare,
   readPublicPackages,
-  selectVersion,
 }

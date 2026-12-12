@@ -5,12 +5,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import url from 'node:url'
 import prettier from 'prettier'
+import versionHelper from './release/version.cjs'
 
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
 const version = process.argv[2]
 
-if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
-  console.error('Expected an explicit stable numeric version, for example 0.17.0')
+if (!version || !versionHelper.parseVersion(version)) {
+  console.error('Expected an explicit stable or datarose prerelease version')
   process.exit(1)
 }
 

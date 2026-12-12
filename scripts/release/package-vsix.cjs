@@ -2,12 +2,12 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
+const { parseVersion } = require('./version.cjs')
 
 const root = path.resolve(__dirname, '../..')
 const extensionPath = path.join(root, 'packages/vscode-tailwindcss')
 const manifestPath = path.join(extensionPath, 'package.json')
 const releaseMarkerPath = path.join(root, 'release-version.json')
-const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
 function publicPackages() {
   return fs
@@ -62,26 +62,42 @@ function verifyArchive(vsix, version) {
   return { entries, extension }
 }
 
+function vscePackageArgs(version) {
+  const parsedVersion = parseVersion(version)
+  if (!parsedVersion) throw new Error(`Invalid VSIX package version: ${version}`)
+  return [
+    'exec',
+    'vsce',
+    'package',
+    '--no-dependencies',
+    ...(parsedVersion.sequence === null ? [] : ['--pre-release']),
+  ]
+}
+
 function packageVsix({ env = process.env } = {}) {
   const marker = JSON.parse(fs.readFileSync(releaseMarkerPath, 'utf8'))
   const version = marker.version
-  if (!versionPattern.test(version || ''))
-    throw new Error('release-version.json has an invalid stable version')
+  const parsedVersion = parseVersion(version)
+  if (!parsedVersion) throw new Error('release-version.json has an invalid version')
+  const releaseType = parsedVersion.sequence === null ? 'stable' : 'datarose'
+  if (marker.release_type !== releaseType) {
+    throw new Error(`release-version.json release type does not match ${version}`)
+  }
   if (env.RELEASE_VERSION && env.RELEASE_VERSION !== version) {
     throw new Error(
       `Requested version ${env.RELEASE_VERSION} does not match prepared version ${version}`,
     )
   }
   const packages = publicPackages()
-  if (!packages.some((pkg) => pkg.name === 'vscode-tailwindcss')) {
+  const extensionManifest = packages.find((pkg) => pkg.name === 'vscode-tailwindcss')
+  if (!extensionManifest) {
     throw new Error('Public VS Code extension manifest not found')
   }
   for (const pkg of packages) {
     if (pkg.version !== version)
       throw new Error(`${pkg.name} version ${pkg.version} does not match ${version}`)
   }
-
-  const result = spawnSync('pnpm', ['run', 'package'], {
+  const result = spawnSync('pnpm', vscePackageArgs(version), {
     cwd: extensionPath,
     encoding: 'utf8',
     stdio: 'inherit',
@@ -98,6 +114,7 @@ function packageVsix({ env = process.env } = {}) {
   fs.copyFileSync(vsix, path.join(output, path.basename(vsix)))
   const artifact = {
     version,
+    prerelease: parsedVersion.sequence !== null,
     source_sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     name: path.basename(vsix),
     size: data.length,
@@ -122,4 +139,11 @@ if (require.main === module) {
   }
 }
 
-module.exports = { packageVsix, publicPackages, verifyArchive, verifyFiles, verifyIdentity }
+module.exports = {
+  packageVsix,
+  publicPackages,
+  verifyArchive,
+  verifyFiles,
+  verifyIdentity,
+  vscePackageArgs,
+}

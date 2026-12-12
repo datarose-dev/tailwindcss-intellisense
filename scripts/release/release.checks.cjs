@@ -10,6 +10,7 @@ const preview = require('./preview-release.cjs')
 const cleanup = require('./cleanup-test-releases.cjs')
 const prepare = require('./prepare-release.cjs')
 const packageVsix = require('./package-vsix.cjs')
+const releaseVersions = require('./version.cjs')
 
 const sha = 'a'.repeat(40)
 const version = '1.2.3'
@@ -138,7 +139,7 @@ function fakeGitHub({
   return { github, state }
 }
 
-async function withArtifact(run) {
+async function withArtifact(run, releaseVersion = version) {
   const previous = process.cwd()
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'intellisense-release-'))
   process.chdir(temp)
@@ -146,41 +147,135 @@ async function withArtifact(run) {
     const directory = path.join(temp, 'release-assets')
     fs.mkdirSync(directory)
     const bytes = Buffer.from('fake vsix bytes')
-    const name = 'vscode-tailwindcss-1.2.3.vsix'
+    const name = `vscode-tailwindcss-${releaseVersion}.vsix`
+    const prerelease = releaseVersions.parseVersion(releaseVersion).sequence !== null
     fs.writeFileSync(path.join(directory, name), bytes)
     fs.writeFileSync(
       path.join(directory, 'release-manifest.json'),
       JSON.stringify({
-        version,
+        version: releaseVersion,
+        prerelease,
         source_sha: sha,
         name,
         size: bytes.length,
         digest: `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`,
       }),
     )
-    await run({ directory, name, bytes })
+    await run({ directory, name, bytes, version: releaseVersion, prerelease })
   } finally {
     process.chdir(previous)
     fs.rmSync(temp, { recursive: true, force: true })
   }
 }
 
-const env = () => ({
-  RELEASE_VERSION: version,
+const env = (releaseVersion = version) => ({
+  RELEASE_VERSION: releaseVersion,
   ARTIFACT_ID: '987',
   ARTIFACT_DOWNLOAD_RESULT: 'success',
 })
 
-test('stable version selection supports patch, minor, major, and rejects unsafe values', () => {
-  assert.equal(prepare.nextVersion('0.16.0', 'patch'), '0.16.1')
-  assert.equal(prepare.nextVersion('0.16.0', 'minor'), '0.17.0')
-  assert.equal(prepare.nextVersion('0.16.0', 'major'), '1.0.0')
-  assert.equal(prepare.compareVersions('1.10.0', '1.9.9'), 1)
-  assert.equal(prepare.selectVersion('0.16.0', 'patch', '0.20.0'), '0.20.0')
-  assert.throws(() => prepare.selectVersion('0.16.0', 'patch', '0.16.0'), /must be greater/)
-  assert.throws(() => prepare.parseVersion('1.2.3-beta.1'), /Invalid stable version/)
+test('first fork release ignores the upstream stable version and starts at datarose sequence 1', () => {
+  assert.deepEqual(releaseVersions.resolveNextVersion({ currentVersion: '0.16.0', releases: [] }), {
+    version: '0.16.0-datarose.1',
+    prerelease: true,
+  })
 })
 
+test('datarose sequences increment, stable promotes, and later prereleases advance patch', () => {
+  const first = { tag_name: 'v0.16.0-datarose.1', draft: false, prerelease: true }
+  const second = { tag_name: 'v0.16.0-datarose.2', draft: false, prerelease: true }
+  const stable = { tag_name: 'v0.16.0', draft: false, prerelease: false }
+  assert.equal(
+    releaseVersions.resolveNextVersion({
+      currentVersion: '0.16.0-datarose.1',
+      preparedVersion: '0.16.0-datarose.1',
+      releases: [first],
+    }).version,
+    '0.16.0-datarose.2',
+  )
+  assert.deepEqual(
+    releaseVersions.resolveNextVersion({
+      currentVersion: '0.16.0-datarose.2',
+      preparedVersion: '0.16.0-datarose.2',
+      releases: [first, second],
+      releaseType: 'stable',
+    }),
+    { version: '0.16.0', prerelease: false },
+  )
+  assert.deepEqual(
+    releaseVersions.resolveNextVersion({
+      currentVersion: '0.16.0',
+      preparedVersion: '0.16.0',
+      releases: [first, second, stable],
+    }),
+    { version: '0.16.1-datarose.1', prerelease: true },
+  )
+})
+
+test('base bumps match compiler policy for datarose and stable versions', () => {
+  const history = [{ tag_name: 'v0.16.0-datarose.2', draft: false, prerelease: true }]
+  for (const [baseBump, prereleaseVersion, stableVersion] of [
+    ['patch', '0.16.1-datarose.1', '0.16.1'],
+    ['minor', '0.17.0-datarose.1', '0.17.0'],
+    ['major', '1.0.0-datarose.1', '1.0.0'],
+  ]) {
+    assert.equal(
+      releaseVersions.resolveNextVersion({
+        currentVersion: '0.16.0-datarose.2',
+        releases: history,
+        baseBump,
+      }).version,
+      prereleaseVersion,
+    )
+    assert.equal(
+      releaseVersions.resolveNextVersion({
+        currentVersion: '0.16.0-datarose.2',
+        releases: history,
+        baseBump,
+        releaseType: 'stable',
+      }).version,
+      stableVersion,
+    )
+  }
+})
+
+test('release selection fails closed for pending, inconsistent, and unsafe prepared state', () => {
+  assert.throws(
+    () =>
+      releaseVersions.resolveNextVersion({
+        currentVersion: '0.16.0-datarose.1',
+        preparedVersion: '0.16.0-datarose.1',
+        releases: [],
+      }),
+    /not a published fork release/,
+  )
+  assert.throws(
+    () =>
+      releaseVersions.resolveNextVersion({
+        currentVersion: '0.16.0-datarose.1',
+        releases: [{ tag_name: 'v0.16.0-datarose.1', draft: true, prerelease: true }],
+      }),
+    /still a draft/,
+  )
+  assert.throws(
+    () =>
+      releaseVersions.resolveNextVersion({
+        currentVersion: '0.16.0-datarose.1',
+        releases: [{ tag_name: 'v0.16.0-datarose.1', draft: false, prerelease: false }],
+      }),
+    /mismatched prerelease identity/,
+  )
+  assert.equal(releaseVersions.parseVersion('0.16.0-beta.1'), null)
+  assert.throws(
+    () =>
+      releaseVersions.resolveNextVersion({
+        currentVersion: '0.16.0',
+        releases: [{ tag_name: 'v0.16.0-datarose.1', draft: false, prerelease: true }],
+      }),
+    /does not match latest fork release/,
+  )
+  assert.throws(() => releaseVersions.parseVersion('9007199254740992.0.0'), /unsafe integer/)
+})
 test('real package tree has synchronized public manifests and ignores the private workspace', () => {
   const packages = prepare.readPublicPackages(path.resolve(__dirname, '../..'))
   assert.equal(packages.filter(({ pkg }) => pkg.name === 'vscode-tailwindcss').length, 1)
@@ -228,6 +323,22 @@ test('VSIX verification rejects wrong publisher, name, version, and missing pack
   assert.throws(() => packageVsix.verifyFiles(files, manifest), /ThirdPartyNotices/)
 })
 
+test('vsce receives prerelease flag only for Datarose prereleases', () => {
+  assert.deepEqual(packageVsix.vscePackageArgs('0.16.0'), [
+    'exec',
+    'vsce',
+    'package',
+    '--no-dependencies',
+  ])
+  assert.deepEqual(packageVsix.vscePackageArgs('0.16.0-datarose.1'), [
+    'exec',
+    'vsce',
+    'package',
+    '--no-dependencies',
+    '--pre-release',
+  ])
+})
+
 test(
   'provided VSIX archive matches the real package layout',
   { skip: !process.env.INTELLISENSE_VSIX_FIXTURE },
@@ -247,8 +358,29 @@ test('production creates, verifies, publishes, then deletes only the exact trans
     assert.equal(state.releaseCreates[0].tag_name, 'v1.2.3')
     assert.equal(state.uploaded, 1)
     assert.equal(state.updates.length, 1)
+    assert.equal(state.updates[0].make_latest, 'true')
     assert.deepEqual(state.deletedArtifacts, [987])
   })
+})
+
+test('production marks datarose versions prerelease and never latest', async () => {
+  const prereleaseVersion = '0.16.0-datarose.1'
+  await withArtifact(async ({ version: preparedVersion, prerelease }) => {
+    const { github, state } = fakeGitHub()
+    const core = coreMock()
+    await production({
+      github,
+      context,
+      core,
+      env: env(preparedVersion),
+    })
+    assert.equal(prerelease, true)
+    assert.deepEqual(core.failures, [])
+    assert.equal(state.releaseCreates[0].tag_name, `v${prereleaseVersion}`)
+    assert.equal(state.releaseCreates[0].prerelease, true)
+    assert.equal(state.updates[0].prerelease, true)
+    assert.equal(state.updates[0].make_latest, 'false')
+  }, prereleaseVersion)
 })
 
 test('production resumes a matching owned draft without replacing its matching asset', async () => {
@@ -312,6 +444,32 @@ test('production rejects a same-name asset with wrong digest and keeps artifact'
     assert.equal(core.failures.length, 1)
     assert.deepEqual(state.deletedArtifacts, [])
   })
+})
+
+test('production retry rejects a prerelease with stable release identity', async () => {
+  const prereleaseVersion = '0.16.0-datarose.1'
+  await withArtifact(async () => {
+    const release = {
+      id: 8,
+      draft: true,
+      tag_name: `v${prereleaseVersion}`,
+      target_commitish: sha,
+      prerelease: false,
+      body: `${production.marker}\nVersion: ${prereleaseVersion}\nSource commit: ${sha}`,
+    }
+    const { github, state } = fakeGitHub({ release })
+    const core = coreMock()
+    await production({
+      github,
+      context,
+      core,
+      env: env(prereleaseVersion),
+    })
+    assert.equal(core.failures.length, 1)
+    assert.match(core.failures[0], /not an owned release/)
+    assert.equal(state.updates.length, 0)
+    assert.deepEqual(state.deletedArtifacts, [])
+  }, prereleaseVersion)
 })
 
 test('production rejects an invalid or unavailable artifact before API writes', async () => {

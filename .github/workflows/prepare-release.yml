@@ -3,19 +3,24 @@ name: Prepare Release
 on:
   workflow_dispatch:
     inputs:
-      bump:
-        description: Numeric release bump when no explicit version is given
+      base_bump:
+        description: Optional base version bump
         required: false
-        default: patch
+        default: none
         type: choice
         options:
+          - none
           - patch
           - minor
           - major
-      version:
-        description: Optional explicit stable numeric version
+      release_type:
+        description: Datarose prerelease or stable release
         required: false
-        type: string
+        default: datarose
+        type: choice
+        options:
+          - datarose
+          - stable
 
 permissions:
   contents: read
@@ -44,8 +49,7 @@ jobs:
       - name: Prepare release pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_BUMP: ${{ inputs.bump }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          BASE_BUMP: ${{ inputs.base_bump }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_ACTOR_ID: ${{ github.actor_id }}
         run: node ./scripts/release/prepare-release.cjs
