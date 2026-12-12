@@ -38,6 +38,10 @@ jobs:
       - name: Check automation formatting
         run: pnpm run lint
 
+      - name: Test release automation
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: node --test scripts/release/*.checks.cjs
+
       - name: Build workspace
         run: pnpm -r run build
 

@@ -272,7 +272,19 @@ Use Node.js 22 and pnpm 9.6.0. Run `pnpm install --frozen-lockfile`, `pnpm -r ru
 
 `master` contains the maintained distribution. `upstream` mirrors Tailwind Labs’ `main`. The daily tracker opens an issue for each new stable upstream release. Review its notes and run **Sync upstream** from `master` to propose an update. Resolve conflicts in a reviewed PR. The sync and preparation workflows require permission for GitHub Actions to create pull requests. PRs opened with `GITHUB_TOKEN` may require a manual CI run.
 
-Prepare a numeric release version on `master`, merge its preparation PR, then run the manual release workflow from `master`. Distribution uses GitHub Releases, not automatic npm or Marketplace publication.
+### Releasing a VSIX
+
+Protect `master` with required reviews and restrict changes to workflows and release scripts before publishing. All release workflows are manual. Neither npm nor the VS Code Marketplace receives a publication.
+
+1. Run **Prepare Release** on `master`. Choose `base_bump` (`none`, `patch`, `minor` or `major`) and `release_type` (`datarose` or `stable`). Review the public package versions and `release-version.json` together. Merge the preparation PR after CI passes.
+2. Run **Release** on `master` with `mode: preview` (default). The optional `version` must match the prepared value. Install the VSIX from the test draft and check the extension in VS Code. Preview drafts are separate from production tags.
+3. Confirm `master` still points to the reviewed commit. Run **Release** with `mode: publish` and the prepared version. This builds a new VSIX, not a promotion of the preview binary.
+
+The default `none` + `datarose` starts at `0.16.0-datarose.1` for the upstream `0.16.0` baseline. The next prerelease is `0.16.0-datarose.2`. Use `none` + `stable` to publish `0.16.0` without a suffix. Only stable releases become GitHub’s **Latest** release. After `0.16.0`, choose `minor` + `datarose` to start `0.17.0-datarose.1`. These versions track IntelliSense, not the Tailwind CSS compiler.
+
+The read-only build records the version, commit, filename, size and SHA-256 digest. The publishing job checks the downloaded artifact, stages the VSIX in a draft, verifies the asset, publishes `v<version>` and verifies it again before deleting the transport artifact.
+
+If publication fails, rerun the failed job while the original artifact is available (seven days). A new build may produce different bytes. Investigate any tag, commit or digest mismatch instead of replacing existing assets. Run the test-release cleanup workflow in dry-run mode before deleting preview drafts.
 
 ## License
 

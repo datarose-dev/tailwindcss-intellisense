@@ -3,7 +3,7 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "lint": "prettier --check \".github/workflows/*.yml\" \"scripts/*.cjs\"",
+    "lint": "prettier --check \".github/workflows/*.yml\" \"scripts/**/*.cjs\"",
     "version-packages": "node ./scripts/version-packages.mjs"
   },
   "devDependencies": {

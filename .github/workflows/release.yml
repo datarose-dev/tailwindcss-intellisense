@@ -3,37 +3,135 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Prepared stable version
+      mode:
+        description: Preview creates an isolated draft; publish creates the versioned release
         required: true
+        default: preview
+        type: choice
+        options:
+          - preview
+          - publish
+      version:
+        description: Optional version; must match release-version.json
+        required: false
         type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: intellisense-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release:
+  build:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      version: ${{ steps.package.outputs.version }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
+      - name: Test release automation
+        run: node --test scripts/release/*.checks.cjs
       - run: pnpm -r run build
-      - name: Build VSIX
-        run: node ./scripts/release-package.mjs
-      - name: Create GitHub release
+      - name: Test workspace
+        run: pnpm -r run test
+      - name: Package and verify VSIX
+        id: package
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ github.sha }}
           RELEASE_VERSION: ${{ inputs.version }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node ./scripts/release-publish.mjs
+        run: node ./scripts/release/package-vsix.cjs
+      - name: Upload verified VSIX
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vscode-tailwindcss-${{ steps.package.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  preview:
+    needs: build
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/master' &&
+      inputs.mode == 'preview'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            scripts/release/preview-release.cjs
+            scripts/release/production-release.cjs
+            scripts/release/version.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Download exact build artifact
+        id: download
+        if: needs.build.outputs.artifact_id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: preview-assets
+      - name: Create isolated preview draft
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          ARTIFACT_DOWNLOAD_RESULT: ${{ steps.download.outcome }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        with:
+          script: return require('./scripts/release/preview-release.cjs')({github, context, core})
+
+  publish:
+    needs: build
+    if: >-
+      needs.build.result == 'success' &&
+      github.ref == 'refs/heads/master' &&
+      inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            scripts/release/production-release.cjs
+            scripts/release/version.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Download exact build artifact
+        id: download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: release-assets
+      - name: Publish verified GitHub release
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          ARTIFACT_DOWNLOAD_RESULT: ${{ steps.download.outcome }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        with:
+          script: return require('./scripts/release/production-release.cjs')({github, context, core})
